@@ -26,6 +26,10 @@ from utils.matcher import match_pred
 from utils.multi_reason_seg_val_dataset import MultiReasonSegValDataset
 from utils.earth_reason_dataset import EarthReasonDataset, EarthReasonValDataset #Added EarthReason
 from utils.liss4_reason_dataset import LISS4ReasonDataset, LISS4ReasonValDataset #Added LISS4Reason
+from utils.lasers_dataset import LaSeRSDataset, LaSeRSValDataset
+from utils.risbench_dataset import RISBenchDataset, RISBenchValDataset
+from utils.refsegrs_dataset import RefSegRSDataset, RefSegRSValDataset
+from utils.rrsisd_dataset import RRSISDDataset, RRSISDValDataset
 
 import requests
 import json
@@ -99,6 +103,10 @@ def parse_args(args):
     parser.add_argument("--reason_seg_data", default="ReasonSeg|train", type=str)
     parser.add_argument("--earth_reason_data", default="EarthReason|train", type=str) #Added EarthReason
     parser.add_argument("--liss4_reason_data", default="LISS4Reason|train", type=str) #Added LISS4Reason
+    parser.add_argument("--lasers_data", default="LaSeRS|train", type=str)
+    parser.add_argument("--risbench_data", default="RISBench|train", type=str)
+    parser.add_argument("--refsegrs_data", default="RefSegRS|train", type=str)
+    parser.add_argument("--rrsisd_data", default="RRSISD|train", type=str)
     parser.add_argument("--val_dataset", default="ReasonSeg|val", type=str)
     parser.add_argument("--dataset_dir", default="./dataset", type=str)
     parser.add_argument("--log_base_dir", default="./runs", type=str)
@@ -364,21 +372,29 @@ def main(args):
         use_expand_question_list=args.use_expand_question_list,
         earth_reason_data=args.earth_reason_data, #Added EarthReason
         liss4_reason_data=args.liss4_reason_data, #Added LISS4Reason
+        lasers_data=args.lasers_data,
+        risbench_data=args.risbench_data,
+        refsegrs_data=args.refsegrs_data,
+        rrsisd_data=args.rrsisd_data,
 
     )
     print("____seg_token_num in data:________: ", args.seg_token_num*args.image_feature_scale_num)
+
+    val_dataset_map = {
+        "EarthReason": EarthReasonValDataset,
+        "LISS4Reason": LISS4ReasonValDataset,
+        "LaSeRS": LaSeRSValDataset,
+        "RISBench": RISBenchValDataset,
+        "RefSegRS": RefSegRSValDataset,
+        "RRSISD": RRSISDValDataset,
+        "MultiReasonSeg": MultiReasonSegValDataset,
+    }
+
     multi_val = False
     if args.no_eval == False:
         token_num = args.seg_token_num*args.image_feature_scale_num 
         if len(args.val_dataset.split('||')) == 1:
-            if args.val_dataset.split('|')[0] == 'EarthReason': #AddedEarthReason
-                ValDataset_type = EarthReasonValDataset
-            elif args.val_dataset.split('|')[0] == 'LISS4Reason': #AddedLISS4Reason
-                ValDataset_type = LISS4ReasonValDataset
-            elif args.val_dataset.split('|')[0] == 'MultiReasonSeg':
-                ValDataset_type = MultiReasonSegValDataset
-            else:   
-                ValDataset_type = ValDataset
+            ValDataset_type = val_dataset_map.get(args.val_dataset.split('|')[0], ValDataset)
 
             val_dataset_names = [args.val_dataset]
             val_dataset = ValDataset_type(
@@ -400,14 +416,7 @@ def main(args):
             val_dataset_names = args.val_dataset.split('||')
             val_dataset = []
             for val_dataset_name in val_dataset_names:
-                if val_dataset_name.split('|')[0] == 'EarthReason': #Added EarthReason
-                    ValDataset_type = EarthReasonValDataset
-                elif val_dataset_name.split('|')[0] == 'LISS4Reason': #Added LISS4Reason
-                    ValDataset_type = LISS4ReasonValDataset
-                elif val_dataset_name.split('|')[0] == 'MultiReasonSeg':
-                    ValDataset_type = MultiReasonSegValDataset
-                else:   
-                    ValDataset_type = ValDataset
+                ValDataset_type = val_dataset_map.get(val_dataset_name.split('|')[0], ValDataset)
                 val_dataset.append(
                     ValDataset_type(
                         args.dataset_dir,

@@ -97,6 +97,10 @@ class ReferSegDataset(torch.utils.data.Dataset):
                     item["file_name"] = os.path.join(
                         DATA_DIR, "images/saiapr_tc-12", item["file_name"]
                     )
+                elif ds == "rrsisd":
+                    item["file_name"] = os.path.join(
+                        DATA_DIR, "images/rrsisd/JPEGImages", item["file_name"]
+                    )
                 else:
                     item["file_name"] = os.path.join(
                         DATA_DIR, "images/mscoco/images/train2014", item["file_name"]

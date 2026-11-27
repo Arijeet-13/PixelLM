@@ -27,6 +27,10 @@ from .vqa_dataset import VQADataset
 from .multi_reason_seg_dataset import MultiReasonSegDataset
 from .earth_reason_dataset import EarthReasonDataset #Added EarthReason
 from .liss4_reason_dataset import LISS4ReasonDataset #Added LISS4Reason
+from .lasers_dataset import LaSeRSDataset
+from .risbench_dataset import RISBenchDataset
+from .refsegrs_dataset import RefSegRSDataset
+from .rrsisd_dataset import RRSISDDataset
 
 IGNORE_INDEX = -100
 IMAGE_TOKEN_INDEX = -200
@@ -228,6 +232,10 @@ class HybridDataset(torch.utils.data.Dataset):
         use_expand_question_list=False,
         earth_reason_data="EarthReason|train", #Added EarthReason
         liss4_reason_data="LISS4Reason|train", #Added LISS4Reason
+        lasers_data="LaSeRS|train",
+        risbench_data="RISBench|train",
+        refsegrs_data="RefSegRS|train",
+        rrsisd_data="RRSISD|train",
 
     ):
         self.pad_train_clip_images = pad_train_clip_images
@@ -369,6 +377,86 @@ class HybridDataset(torch.utils.data.Dataset):
                         use_expand_question_list,
                         )
                 )
+            elif dataset == "lasers":
+                self.all_datasets.append(
+                    LaSeRSDataset(
+                        base_image_dir,
+                        tokenizer,
+                        vision_tower,
+                        samples_per_epoch,
+                        precision,
+                        image_size,
+                        num_classes_per_sample,
+                        exclude_val,
+                        lasers_data,
+                        num_classes_per_question,
+                        seg_token_num,
+                        pad_train_clip_images,
+                        masks_process_with_clip,
+                        preprocessor_config,
+                        use_expand_question_list,
+                    )
+                )
+            elif dataset == "risbench":
+                self.all_datasets.append(
+                    RISBenchDataset(
+                        base_image_dir,
+                        tokenizer,
+                        vision_tower,
+                        samples_per_epoch,
+                        precision,
+                        image_size,
+                        num_classes_per_sample,
+                        exclude_val,
+                        risbench_data,
+                        num_classes_per_question,
+                        seg_token_num,
+                        pad_train_clip_images,
+                        masks_process_with_clip,
+                        preprocessor_config,
+                        use_expand_question_list,
+                    )
+                )
+            elif dataset == "refsegrs":
+                self.all_datasets.append(
+                    RefSegRSDataset(
+                        base_image_dir,
+                        tokenizer,
+                        vision_tower,
+                        samples_per_epoch,
+                        precision,
+                        image_size,
+                        num_classes_per_sample,
+                        exclude_val,
+                        refsegrs_data,
+                        num_classes_per_question,
+                        seg_token_num,
+                        pad_train_clip_images,
+                        masks_process_with_clip,
+                        preprocessor_config,
+                        use_expand_question_list,
+                    )
+                )
+            elif dataset == "rrsisd":
+                self.all_datasets.append(
+                    RRSISDDataset(
+                        base_image_dir,
+                        tokenizer,
+                        vision_tower,
+                        samples_per_epoch,
+                        precision,
+                        image_size,
+                        num_classes_per_sample,
+                        exclude_val,
+                        rrsisd_data,
+                        num_classes_per_question,
+                        seg_token_num,
+                        pad_train_clip_images,
+                        masks_process_with_clip,
+                        preprocessor_config,
+                        use_expand_question_list,
+                    )
+                )
             elif dataset == "multi_reason_seg":
                 self.all_datasets.append(
                     MultiReasonSegDataset(
@@ -460,6 +548,10 @@ class ValDataset(torch.utils.data.Dataset):
                 if ds == "refclef":
                     item["file_name"] = os.path.join(
                         base_image_dir, "refer_seg/images/saiapr_tc-12", item["file_name"]
+                    )
+                elif ds == "rrsisd":
+                    item["file_name"] = os.path.join(
+                        base_image_dir, "refer_seg/images/rrsisd/JPEGImages", item["file_name"]
                     )
                 elif ds in ["refcoco", "refcoco+", "refcocog", "grefcoco"]:
                     item["file_name"] = os.path.join(

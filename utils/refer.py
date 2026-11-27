@@ -52,6 +52,8 @@ class REFER:
             self.IMAGE_DIR = osp.join(data_root, "images/mscoco/images/train2014")
         elif dataset == "refclef":
             self.IMAGE_DIR = osp.join(data_root, "images/saiapr_tc-12")
+        elif dataset == "rrsisd":
+            self.IMAGE_DIR = osp.join(data_root, "images/rrsisd/JPEGImages")
         else:
             print("No refer dataset is called [%s]" % dataset)
             sys.exit()
@@ -313,13 +315,22 @@ class REFER:
             rle = mask.frPyObjects(ann["segmentation"], image["height"], image["width"])
         else:
             rle = ann["segmentation"]
+            if isinstance(rle, dict):
+                if not isinstance(rle["counts"], bytes):
+                    rle = {**rle, "counts": rle["counts"].encode()}
+            else:
+                for rle_i in rle:
+                    if not isinstance(rle_i["counts"], bytes):
+                        rle_i["counts"] = rle_i["counts"].encode()
         m = mask.decode(rle)
-        m = np.sum(
-            m, axis=2
-        )  # sometimes there are multiple binary map (corresponding to multiple segs)
+        if m.ndim == 3:
+            m = np.sum(
+                m, axis=2
+            )  # sometimes there are multiple binary map (corresponding to multiple segs)
         m = m.astype(np.uint8)  # convert to np.uint8
         # compute area
-        area = sum(mask.area(rle))  # should be close to ann['area']
+        area = mask.area(rle)
+        area = sum(area) if isinstance(rle, list) else int(area)  # should be close to ann['area']
         return {"mask": m, "area": area}
         # # position
         # position_x = np.mean(np.where(m==1)[1]) # [1] means columns (matlab style) -> x (c style)
