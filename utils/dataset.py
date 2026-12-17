@@ -527,7 +527,7 @@ class ValDataset(torch.utils.data.Dataset):
         if len(splits) == 2:
             ds, split = splits
             images = glob.glob(
-                os.path.join(self.base_image_dir, "reason_seg", ds, split, "*.jpg")
+                os.path.join(self.base_image_dir, ds, split, "*.jpg") #, "reason_seg"
             )
             self.images = images
             self.data_type = "reason_seg"
