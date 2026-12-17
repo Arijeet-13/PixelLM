@@ -1,11 +1,13 @@
+import json
 import os
+import pickle
 import random
 
 import cv2
 import numpy as np
 import torch
+from pycocotools import mask as mask_utils
 
-from .refer import REFER
 from .rs_dataset_utils import RSBaseDataset
 from .utils import EXPAND_QUESTION_LIST, SHORT_QUESTION_LIST
 
@@ -34,17 +36,65 @@ def _parse_rrsisd_spec(dataset_spec: str):
     raise ValueError(f"Invalid RRSISD dataset spec: {dataset_spec!r}")
 
 
+class _RRSISDIndex:
+    def __init__(self, data_root: str, split_by: str = "unc"):
+        data_dir = os.path.join(data_root, "rrsisd")
+        ref_file = os.path.join(data_dir, f"refs({split_by}).p")
+        instances_file = os.path.join(data_dir, "instances.json")
+
+        with open(ref_file, "rb") as f:
+            self.refs = pickle.load(f)
+        with open(instances_file, "rb") as f:
+            instances = json.load(f)
+
+        self.Anns = {ann["id"]: ann for ann in instances["annotations"]}
+        self.Imgs = {img["id"]: img for img in instances["images"]}
+        self.Refs = {ref["ref_id"]: ref for ref in self.refs}
+
+    def get_ref_ids(self, split: str):
+        if split == "test":
+            return [r["ref_id"] for r in self.refs if "test" in r["split"]]
+        if split in ("train", "val"):
+            return [r["ref_id"] for r in self.refs if r["split"] == split]
+        raise ValueError(f"Unknown RRSISD split: {split!r}")
+
+    def get_mask(self, ref_entry):
+        ann = self.Anns[ref_entry["ann_id"]]
+        image = self.Imgs[ref_entry["image_id"]]
+        seg = ann["segmentation"]
+        if not seg:
+            return np.zeros((image["height"], image["width"]), dtype=np.uint8)
+        if isinstance(seg, list) and isinstance(seg[0], list):
+            rle = mask_utils.frPyObjects(seg, image["height"], image["width"])
+        else:
+            rle = seg
+            if isinstance(rle, dict):
+                if not isinstance(rle["counts"], bytes):
+                    rle = {**rle, "counts": rle["counts"].encode()}
+            else:
+                rle = [
+                    {**r, "counts": r["counts"].encode()}
+                    if not isinstance(r["counts"], bytes)
+                    else r
+                    for r in rle
+                ]
+        m = mask_utils.decode(rle)
+        if m.ndim == 3:
+            m = np.sum(m, axis=2)
+        return m.astype(np.uint8)
+
+
 def _build_rrsisd_index(base_image_dir: str, dataset_spec: str, allow_multi: bool):
     ds_name, split_by, split = _parse_rrsisd_spec(dataset_spec)
     data_root = _resolve_rrsisd_root(base_image_dir, ds_name)
-    refer = REFER(data_root, "rrsisd", split_by)
+    refer = _RRSISDIndex(data_root, split_by)
 
     splits = split.split("_") if allow_multi else [split]
     entries = []
     for sp in splits:
         sp_lower = sp.lower()
         split_name = "val" if "val" in sp_lower else ("test" if "test" in sp_lower else "train")
-        for ref_id in refer.getRefIds(split=split_name):
+        for ref_id in refer.get_ref_ids(split=split_name):
             ref_entry = refer.Refs[ref_id]
             img_info = refer.Imgs[ref_entry["image_id"]]
             image_path = os.path.join(
@@ -61,13 +111,13 @@ def _build_rrsisd_index(base_image_dir: str, dataset_spec: str, allow_multi: boo
     return refer, entries
 
 
-def _read_rrsisd_sample(refer: REFER, ref_entry, image_path: str, mask_dtype):
+def _read_rrsisd_sample(refer: _RRSISDIndex, ref_entry, image_path: str, mask_dtype):
     image = cv2.imread(image_path)
     if image is None:
         raise FileNotFoundError(f"Could not read RRSISD image: {image_path}")
     image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
-    raw_mask = refer.getMask(ref_entry)["mask"]
+    raw_mask = refer.get_mask(ref_entry)
     binary_mask = (raw_mask > 0).astype(mask_dtype)
     return image_rgb, binary_mask
 

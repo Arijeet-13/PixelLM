@@ -549,10 +549,6 @@ class ValDataset(torch.utils.data.Dataset):
                     item["file_name"] = os.path.join(
                         base_image_dir, "refer_seg/images/saiapr_tc-12", item["file_name"]
                     )
-                elif ds == "rrsisd":
-                    item["file_name"] = os.path.join(
-                        base_image_dir, "refer_seg/images/rrsisd/JPEGImages", item["file_name"]
-                    )
                 elif ds in ["refcoco", "refcoco+", "refcocog", "grefcoco"]:
                     item["file_name"] = os.path.join(
                         base_image_dir,
